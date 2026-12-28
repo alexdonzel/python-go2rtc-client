@@ -12,7 +12,7 @@ from awesomeversion import AwesomeVersion
 import pytest
 import yarl
 
-from go2rtc_client.exceptions import Go2RtcVersionError
+from go2rtc_client.exceptions import Go2RtcClientError, Go2RtcVersionError
 from go2rtc_client.models import WebRTCSdpOffer
 from go2rtc_client.rest import (
     _API_PREFIX,
@@ -136,6 +136,34 @@ async def test_streams_add_str(
     assert_request_timeout(
         request_timeouts, METH_PUT, url, timeout=ClientTimeout(total=10)
     )
+
+
+async def test_streams_remove(
+    responses: aiointercept,
+    request_timeouts: RequestTimeouts,
+    rest_client: Go2RtcRestClient,
+) -> None:
+    """Remove only the named stream, including special characters in its name."""
+    url = f"{URL}{_StreamClient.PATH}"
+    name = "camera.front & side"
+    params = {"src": name}
+    responses.delete(str(yarl.URL(url).with_query(params)), status=200)
+
+    await rest_client.streams.remove(name)
+
+    responses.assert_called_once_with(url, method="DELETE", params=params)
+    assert_request_timeout(
+        request_timeouts, "DELETE", url, timeout=ClientTimeout(total=10)
+    )
+
+
+async def test_streams_remove_error(
+    responses: aiointercept, rest_client: Go2RtcRestClient
+) -> None:
+    """Report a failed removal to the caller."""
+    responses.delete(f"{URL}{_StreamClient.PATH}?src=front", status=500)
+    with pytest.raises(Go2RtcClientError):
+        await rest_client.streams.remove("front")
 
 
 VERSION_ERR = "server version '{}' not >= 1.9.13 and < 2.0.0"

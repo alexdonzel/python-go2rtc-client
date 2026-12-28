@@ -135,6 +135,11 @@ class _StreamClient:
         )
 
     @handle_error
+    async def remove(self, name: str) -> None:
+        """Remove a stream by its registered name."""
+        await self._client.request("DELETE", self.PATH, params={"src": name})
+
+    @handle_error
     async def list(self) -> dict[str, Stream]:
         """List streams registered with the server."""
         resp = await self._client.request("GET", self.PATH)
